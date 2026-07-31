@@ -126,7 +126,7 @@ def to_csv_bytes(df: pd.DataFrame) -> bytes:
 # ---------------------------------------------------------------------------
 
 st.sidebar.title("⚙️ Pengaturan")
-uploaded = st.sidebar.file_uploader("Upload anime_data.csv", type=["csv"])
+uploaded = st.sidebar.file_uploader("Upload anime_data.csv (opsional)", type=["csv"])
 
 test_size = st.sidebar.slider("Proporsi data uji (test size)", 0.1, 0.4, 0.2, 0.05)
 random_state = st.sidebar.number_input("Random state", value=42, step=1)
@@ -141,6 +141,17 @@ exclude_genres = st.sidebar.multiselect(
     "bukan karena akurasi model.",
 )
 
+import os
+if os.path.exists("anime_data.csv"):
+    template_df = pd.read_csv("anime_data.csv", nrows=0)
+    st.sidebar.download_button(
+        "⬇️ Unduh Template CSV Kosong",
+        data=to_csv_bytes(template_df),
+        file_name="template_anime_data.csv",
+        mime="text/csv",
+        help="Gunakan template ini jika ingin mengisi data anime kamu sendiri."
+    )
+
 st.sidebar.markdown("---")
 st.sidebar.caption(
     "Dashboard ini mereplikasi notebook Kelompok 1: cleaning → EDA → split & target "
@@ -150,16 +161,25 @@ st.sidebar.caption(
 st.title("🎌 Prediksi Popularitas Anime Menggunakan Regresi Linear")
 st.caption("Kelompok 1 — Dashboard interaktif")
 
-if uploaded is None:
-    st.info(
-        "⬅️ Upload file **anime_data.csv** di sidebar untuk memulai. "
-        "Dashboard ini menjalankan ulang seluruh pipeline notebook (cleaning, EDA, "
-        "training, dan proyeksi) di atas data yang kamu upload."
-    )
-    st.stop()
+if uploaded is not None:
+    file_bytes = uploaded.getvalue()
+    file_source = "unggahan user"
+else:
+    if os.path.exists("anime_data.csv"):
+        with open("anime_data.csv", "rb") as f:
+            file_bytes = f.read()
+        file_source = "dataset default"
+        st.info("ℹ️ Sedang menggunakan dataset default (`anime_data.csv`). Kamu juga bisa mengunggah dataset milikmu sendiri lewat sidebar.")
+    else:
+        st.info(
+            "⬅️ Upload file **anime_data.csv** di sidebar untuk memulai. "
+            "Dashboard ini menjalankan ulang seluruh pipeline notebook (cleaning, EDA, "
+            "training, dan proyeksi) di atas data yang kamu upload."
+        )
+        st.stop()
 
-with st.spinner("Membersihkan data..."):
-    df = load_and_clean(uploaded.getvalue())
+with st.spinner(f"Membersihkan data ({file_source})..."):
+    df = load_and_clean(file_bytes)
 
 with st.spinner("Melatih model (split + target encoding + regresi linear)..."):
     result = train_pipeline(df, test_size=test_size, random_state=random_state)
